@@ -1,0 +1,25 @@
+{
+  "name": "jeraya",
+  "version": "1.0.0",
+  "description": "",
+  "bin": {
+    "jeraya": "./index.js"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.17.0",
+    "chalk": "4.1.2",
+    "commander": "^15.0.0",
+    "configstore": "^5.0.1",
+    "form-data": "^4.0.6",
+    "inquirer": "^8.2.7",
+    "mime-types": "^3.0.2",
+    "tsx": "^4.23.0"
+  }
+}
