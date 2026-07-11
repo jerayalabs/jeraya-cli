@@ -13,45 +13,52 @@ async function init() {
       type: 'list',
       name: 'projectType',
       message: 'What would you like to create?',
-      choices: ['mini-app', 'workflow']
+      choices: [
+        { name: 'Mini App', value: 'mini-app' },
+        { name: 'Workflow', value: 'workflow' },
+      ],
     },
     {
       type: 'input',
       name: 'projectName',
       message: 'What is the name of your project?',
       default: 'my-new-project',
-      validate: input => /^[a-zA-Z0-9-_]+$/.test(input) || 'Name must contain only letters, numbers, dashes, or underscores.'
+      validate: input => /^[a-zA-Z0-9-_]+$/.test(input) || 'Name must contain only letters, numbers, dashes, or underscores.',
     },
-    // {
-    //   type: 'input',
-    //   name: 'distFolder',
-    //   message: 'What is the dist folder name?',
-    //   default: 'dist',
-    //   validate: input => /^[a-zA-Z0-9-_]+$/.test(input) || 'Folder name must contain only letters, numbers, dashes, or underscores.'
-    // }
   ]);
+
+  const projectDir = path.join(process.cwd(), answers.projectName);
+
+  if (fs.existsSync(projectDir)) {
+    console.log(chalk.red(`\n✖ Error: Directory "${answers.projectName}" already exists.`));
+    return;
+  }
 
   try {
     const { error, app } = await api.post('create', {
       name: answers.projectName,
-      type: answers.projectType
+      type: answers.projectType,
     });
 
-    const { id, slug, name } = app;
-
-    const projectDir = path.join(process.cwd(), slug);
-    if (fs.existsSync(projectDir)) {
-      console.log(chalk.red(`\n✖ Error: Directory "${answers.projectName}" already exists.`));
+    if (error) {
+      console.log(chalk.red(`\n✖ Failed to create project on platform: ${error}`));
       return;
     }
 
-    fs.mkdirSync(projectDir);
+    const { id, slug, name } = app;
+
+    fs.mkdirSync(projectDir, { recursive: true });
 
     const repoUrl = 'https://github.com/jerayalabs/jeraya-app-starter';
+    console.log(chalk.gray('Cloning template repository...'));
+
     try {
       execSync(`git clone ${repoUrl} "${projectDir}"`, { stdio: 'inherit' });
     } catch {
-      console.log(chalk.red(`\n✖ Failed to clone template repository.`));
+      // Clean up created directory if clone fails
+      fs.rmSync(projectDir, { recursive: true, force: true });
+      console.log(chalk.red('\n✖ Failed to clone template repository.'));
+      console.log(chalk.gray('  Check your internet connection and try again.'));
       return;
     }
 
@@ -61,17 +68,25 @@ async function init() {
       slug: slug,
       type: 'app',
       distFolder: 'dist',
-      version: '1.0.0'
+      version: '1.0.0',
     };
-    fs.writeFileSync(path.join(projectDir, '.jeraya-config.json'), JSON.stringify(projectConfig, null, 2));
+
+    fs.writeFileSync(
+      path.join(projectDir, '.jeraya-config.json'),
+      JSON.stringify(projectConfig, null, 2),
+    );
 
     console.log(chalk.green(`\n✔ Generated ${answers.projectType} template in ./${answers.projectName}`));
-    console.log(`\nTo get started:\n  cd ${answers.projectName}\n  jeraya deploy`);
-  }
-  catch (err) {
 
+    console.log(chalk.gray('\nNext steps:'));
+    console.log(chalk.cyan(`  cd ${answers.projectName}`));
+    console.log(chalk.cyan('  npm install'));
+    console.log(chalk.cyan('  jeraya dev'));
+    console.log(chalk.cyan('  jeraya deploy'));
+  } catch (err) {
+    const message = err.response?.data?.message || err.message;
+    console.log(chalk.red(`\n✖ Failed to create project: ${message}`));
   }
-
 }
 
 module.exports = { init };

@@ -1,21 +1,20 @@
 const axios = require('axios');
-const Configstore = require('configstore');
-
-const config = new Configstore('jeraya');
+const config = require('./libs/config-store');
 
 class JerayaAPI {
   constructor() {
+    const baseURL = process.env.JERAYA_API_URL || 'http://localhost:8080/api/apps';
+
     this.client = axios.create({
-      // baseURL: 'https://api.jeraya.com/v1',
-      baseURL: 'http://localhost:8080/api/apps',
+      baseURL,
       timeout: 15000,
       headers: { 'Content-Type': 'application/json' },
     });
 
     this.client.interceptors.request.use((req) => {
-      const token = config.get('apiToken');
-      if (token) {
-        req.headers.Authorization = `Bearer ${token}`;
+      const apiKey = config.get('apiKey');
+      if (apiKey) {
+        req.headers.Authorization = `Bearer ${apiKey}`;
       }
       return req;
     });
@@ -38,23 +37,12 @@ class JerayaAPI {
     if (body && typeof body.append === 'function') {
       body.append('baseId', this.getBaseId());
 
-      const { data } = await this.client.post(
-        path,
-        body,
-        options,
-      );
+      const { data } = await this.client.post(path, body, options);
 
       return data;
     }
 
-    const { data } = await this.client.post(
-      path,
-      {
-        ...body,
-        baseId: this.getBaseId(),
-      },
-      options,
-    );
+    const { data } = await this.client.post(path, { ...body, baseId: this.getBaseId() }, options);
 
     return data;
   }

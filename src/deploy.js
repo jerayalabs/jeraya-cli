@@ -35,16 +35,21 @@ async function deploy() {
 
   if (!fs.existsSync(configPath)) {
     console.log(
-      chalk.red(
-        '✖ Error: No .jeraya-config.json found. Make sure you are inside your project folder.',
-      ),
+      chalk.red('✖ Error: No .jeraya-config.json found.'),
     );
+    console.log(chalk.gray('  Make sure you are inside a Jeraya project folder.'));
     return;
   }
 
-  const projectMeta = JSON.parse(
-    fs.readFileSync(configPath, 'utf8'),
-  );
+  const projectMeta = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+
+  if (!projectMeta.appId) {
+    console.log(
+      chalk.red('✖ Error: Project config is missing "appId".'),
+    );
+    console.log(chalk.gray('  Please re-run `jeraya init` or check your .jeraya-config.json.'));
+    return;
+  }
 
   const distFolder = projectMeta.distFolder || 'dist';
   const distPath = path.join(process.cwd(), distFolder);
@@ -58,19 +63,23 @@ async function deploy() {
 
   const files = getAllFiles(distPath, distPath);
 
+  if (files.length === 0) {
+    console.log(
+      chalk.yellow(`⚠ Warning: "${distFolder}" folder is empty. Nothing to deploy.`),
+    );
+    return;
+  }
+
   console.log(
     chalk.gray(
-      `Deploying ${projectMeta.type} "${projectMeta.name}" with ${files.length} file(s) from "${distFolder}/"...`,
+      `Deploying ${projectMeta.type || 'project'} "${projectMeta.name}" (${files.length} file(s) from "${distFolder}/")...`,
     ),
   );
 
   try {
     const formData = new FormData();
 
-    formData.append(
-      'app_id',
-      '5de36be3-8b0b-48a3-83c4-3a77d20445d4',
-    );
+    formData.append('app_id', projectMeta.appId);
 
     for (const file of files) {
       formData.append(
@@ -78,9 +87,7 @@ async function deploy() {
         fs.createReadStream(file.fullPath),
         {
           filename: file.relativePath,
-          contentType:
-            mime.lookup(file.fullPath) ||
-            'application/octet-stream',
+          contentType: mime.lookup(file.fullPath) || 'application/octet-stream',
         },
       );
     }
@@ -97,31 +104,20 @@ async function deploy() {
       },
     );
 
-    console.log('result', result);
-
     console.log(chalk.green(`\n✔ Successfully deployed "${projectMeta.name}"!`));
     console.log(
-      chalk.green(
-        `📦 Uploaded ${result.uploaded || files.length} file(s)`,
-      ),
+      chalk.green(`📦 Uploaded ${result.uploaded || files.length} file(s)`),
     );
 
     if (result.files) {
-      console.log(chalk.gray(`Stored files:`));
-
+      console.log(chalk.gray('Stored files:'));
       result.files.forEach((file) => {
         console.log(chalk.cyan(` - ${file.path}`));
       });
     }
   } catch (err) {
-    console.error(err);
-
-    console.log(
-      chalk.red(
-        `\n✖ Deployment failed: ${err.response?.data?.message || err.message
-        }`,
-      ),
-    );
+    const message = err.response?.data?.message || err.message;
+    console.log(chalk.red(`\n✖ Deployment failed: ${message}`));
   }
 }
 

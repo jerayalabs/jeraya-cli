@@ -1,32 +1,22 @@
 const path = require('path');
 const fs = require('fs');
 const chalk = require('chalk');
-const FormData = require('form-data');
-const mime = require('mime-types');
-const api = require('./api');
-
-const config = require('./libs/config-store')
+const config = require('./libs/config-store');
 
 async function dev() {
-
   console.log(chalk.blue('\n--- Starting Jeraya Dev Server ---'));
-
-  require('tsx');
 
   const configPath = path.join(process.cwd(), '.jeraya-config.json');
 
   if (!fs.existsSync(configPath)) {
     console.log(
-      chalk.red(
-        '✖ Error: No .jeraya-config.json found. Make sure you are inside your project folder.',
-      ),
+      chalk.red('✖ Error: No .jeraya-config.json found.'),
     );
+    console.log(chalk.gray('  Make sure you are inside a Jeraya project folder.'));
     return;
   }
 
-  const projectMeta = JSON.parse(
-    fs.readFileSync(configPath, 'utf8'),
-  );
+  const projectMeta = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 
   const distFolder = projectMeta.distFolder || 'dist';
   const distPath = path.join(process.cwd(), distFolder);
@@ -35,25 +25,54 @@ async function dev() {
     console.log(
       chalk.red(`✖ Error: "${distFolder}" folder does not exist.`),
     );
+    console.log(chalk.gray('  Run your build step first (e.g. `npm run build`).'));
     return;
   }
 
-  process.env.JERAYA_API_KEY = config.get('apiKey');
-  process.env.JERAYA_BASE_ID = config.get('baseId');
+  const apiKey = config.get('apiKey');
+  const baseId = config.get('baseId');
+
+  if (!apiKey || !baseId) {
+    console.log(
+      chalk.red('✖ Error: Missing authentication.'),
+    );
+    console.log(chalk.gray('  Please run `jeraya login` first.'));
+    return;
+  }
+
+  process.env.JERAYA_API_KEY = apiKey;
+  process.env.JERAYA_BASE_ID = baseId;
 
   const jerayaConfigPath = path.join(process.cwd(), 'src/jeraya.config.ts');
 
   if (!fs.existsSync(jerayaConfigPath)) {
     console.log(
-      chalk.red(`✖ Error: Compiled config not found at "${jerayaConfigPath}". Run your build step first.`),
+      chalk.red(`✖ Error: Config not found at "src/jeraya.config.ts".`),
     );
     return;
   }
 
-  const JerayaConfig = require(jerayaConfigPath).default;
+  try {
+    require('tsx');
 
-  const data = await JerayaConfig.build();
+    const JerayaConfig = require(jerayaConfigPath).default;
 
+    if (typeof JerayaConfig?.build !== 'function') {
+      console.log(
+        chalk.red('✖ Error: The config file must export a default object with a `build()` method.'),
+      );
+      return;
+    }
+
+    const data = await JerayaConfig.build();
+
+    console.log(chalk.green('\n✔ Dev server started successfully!'));
+    return data;
+  } catch (err) {
+    console.log(
+      chalk.red(`\n✖ Failed to start dev server: ${err.message}`),
+    );
+  }
 }
 
 module.exports = { dev };
