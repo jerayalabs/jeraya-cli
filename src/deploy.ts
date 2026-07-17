@@ -1,11 +1,28 @@
-const path = require('path');
-const fs = require('fs');
-const chalk = require('chalk');
-const FormData = require('form-data');
-const mime = require('mime-types');
-const api = require('./api');
+import path from 'path';
+import fs from 'fs';
+import chalk from 'chalk';
+import FormData from 'form-data';
+import mime from 'mime-types';
+import api from './api';
 
-function getAllFiles(dir, baseDir, files = []) {
+interface FileEntry {
+  fullPath: string;
+  relativePath: string;
+}
+
+interface ProjectMeta {
+  appId?: string;
+  name?: string;
+  type?: string;
+  distFolder?: string;
+}
+
+interface DeployResult {
+  uploaded?: number;
+  files?: { path: string }[];
+}
+
+function getAllFiles(dir: string, baseDir: string, files: FileEntry[] = []): FileEntry[] {
   if (!fs.existsSync(dir)) {
     return files;
   }
@@ -28,7 +45,7 @@ function getAllFiles(dir, baseDir, files = []) {
   return files;
 }
 
-async function deploy() {
+async function deploy(): Promise<void> {
   console.log(chalk.blue('\n--- Deploying Project ---'));
 
   const configPath = path.join(process.cwd(), '.jeraya-config.json');
@@ -41,7 +58,7 @@ async function deploy() {
     return;
   }
 
-  const projectMeta = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  const projectMeta: ProjectMeta = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 
   if (!projectMeta.appId) {
     console.log(
@@ -92,9 +109,9 @@ async function deploy() {
       );
     }
 
-    const result = await api.post(
+    const result = await api.post<DeployResult>(
       'deploy',
-      formData,
+      formData as unknown as Record<string, unknown>,
       {
         headers: {
           ...formData.getHeaders(),
@@ -115,10 +132,11 @@ async function deploy() {
         console.log(chalk.cyan(` - ${file.path}`));
       });
     }
-  } catch (err) {
-    const message = err.response?.data?.message || err.message;
+  } catch (err: unknown) {
+    const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
+    const message = axiosErr.response?.data?.message || axiosErr.message;
     console.log(chalk.red(`\n✖ Deployment failed: ${message}`));
   }
 }
 
-module.exports = { deploy };
+export { deploy };

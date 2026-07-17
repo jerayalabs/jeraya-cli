@@ -1,9 +1,19 @@
-const path = require('path');
-const fs = require('fs');
-const chalk = require('chalk');
-const config = require('./libs/config-store');
+import path from 'path';
+import fs from 'fs';
+import chalk from 'chalk';
+import config from './libs/config-store';
 
-async function dev() {
+interface ProjectMeta {
+  distFolder?: string;
+}
+
+interface JerayaConfigModule {
+  default: {
+    build: () => Promise<unknown>;
+  };
+}
+
+async function dev(): Promise<void> {
   console.log(chalk.blue('\n--- Starting Jeraya Dev Server ---'));
 
   const configPath = path.join(process.cwd(), '.jeraya-config.json');
@@ -16,7 +26,7 @@ async function dev() {
     return;
   }
 
-  const projectMeta = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  const projectMeta: ProjectMeta = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 
   const distFolder = projectMeta.distFolder || 'dist';
   const distPath = path.join(process.cwd(), distFolder);
@@ -29,8 +39,8 @@ async function dev() {
     return;
   }
 
-  const apiKey = config.get('apiKey');
-  const baseId = config.get('baseId');
+  const apiKey = config.get('apiKey') as string | undefined;
+  const baseId = config.get('baseId') as string | undefined;
 
   if (!apiKey || !baseId) {
     console.log(
@@ -55,7 +65,7 @@ async function dev() {
   try {
     require('tsx');
 
-    const JerayaConfig = require(jerayaConfigPath).default;
+    const JerayaConfig: JerayaConfigModule['default'] = require(jerayaConfigPath).default;
 
     if (typeof JerayaConfig?.build !== 'function') {
       console.log(
@@ -64,15 +74,15 @@ async function dev() {
       return;
     }
 
-    const data = await JerayaConfig.build();
+    await JerayaConfig.build();
 
     console.log(chalk.green('\n✔ Dev server started successfully!'));
-    return data;
-  } catch (err) {
+  } catch (err: unknown) {
+    const error = err as { message?: string };
     console.log(
-      chalk.red(`\n✖ Failed to start dev server: ${err.message}`),
+      chalk.red(`\n✖ Failed to start dev server: ${error.message}`),
     );
   }
 }
 
-module.exports = { dev };
+export { dev };
